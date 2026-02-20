@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>나의 이수 캐릭터 찾아보기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'isu-quiz-default';
+        
+        let user = null;
+
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Auth Error:", error);
+            }
+        };
+        initAuth();
+        onAuthStateChanged(auth, (u) => { user = u; });
+
+        window.submitUserData = async () => {
+            if (!user) {
+                alertBox("로그인 중입니다. 잠시 후 다시 시도해주세요.");
+                return;
+            }
+
+            const name = document.getElementById('userName').value.trim();
+            const dept = document.getElementById('userDept').value.trim();
+            const phone = document.getElementById('userPhone').value.trim();
+
+            if (!name || !dept || !phone) {
+                alertBox("모든 정보를 입력해주세요.");
+                return;
+            }
+
+            try {
+                const submitBtn = document.getElementById('submitBtn');
+                submitBtn.disabled = true;
+                submitBtn.innerText = "저장 중...";
+
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'quiz_results'), {
+                    name,
+                    department: dept,
+                    phone,
+                    resultType: window.finalResultColor,
+                    timestamp: serverTimestamp(),
+                    uid: user.uid
+                });
+
+                alertBox("정보가 성공적으로 제출되었습니다!");
+                submitBtn.innerText = "제출 완료";
+            } catch (error) {
+                console.error("Error saving data:", error);
+                alertBox("저장 중 오류가 발생했습니다.");
+                const submitBtn = document.getElementById('submitBtn');
+                submitBtn.disabled = false;
+                submitBtn.innerText = "결과 제출하기";
+            }
+        };
+
+        function alertBox(msg) {
+            const box = document.getElementById('customAlert');
+            box.innerText = msg;
+            box.style.display = 'block';
+            setTimeout(() => { box.style.display = 'none'; }, 2000);
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f3f4f6;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .card-container {
+            width: 100%;
+            max-width: 540px; 
+            aspect-ratio: 1080 / 1350;
+            position: relative;
+            background: #fff;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+            overflow: hidden;
+            border-radius: 16px;
+        }
+
+        .slides {
+            display: flex;
+            transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+            height: 100%;
+        }
+
+        .slide {
+            min-width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #fff;
+            position: relative;
+        }
+
+        .image-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .slide img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+            image-rendering: -webkit-optimize-contrast; 
+            image-rendering: auto;
+            transform: translateZ(0);
+        }
+
+        .quiz-button {
+            position: absolute;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0); 
+            border: none;
+            transition: background 0.2s;
+            border-radius: 12px;
+            z-index: 10;
+            left: 5%; 
+            width: 90%;
+            height: 10%; 
+        }
+        .quiz-button:active { background: rgba(255, 255, 255, 0.3); }
+        .btn-blue { top: 48.0%; }
+        .btn-green { top: 65.0%; }
+        .btn-orange { top: 80.5%; }
+
+        /* 13페이지(마지막) 폼 배경 설정 */
+        .form-content {
+            padding: 2.5rem;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background-color: #399dff; /* 폴백 컬러 */
+            background-image: url('https://i.postimg.cc/xJXsy8t8/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-4.png');
+            background-repeat: no-repeat;
+            background-position: center center;
+            background-size: cover;
+            position: relative;
+        }
+
+        .form-inner {
+            position: relative;
+            z-index: 1;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 1.8rem;
+            border-radius: 24px;
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .input-group { margin-bottom: 1rem; }
+        .input-group label { display: block; margin-bottom: 0.4rem; font-weight: 700; font-size: 0.9rem; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+        
+        .input-group input {
+            width: 100%;
+            padding: 0.85rem;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.4);
+            background: rgba(255,255,255,0.95);
+            color: #000000;
+            font-size: 1rem;
+            font-weight: 500;
+            outline: none;
+        }
+        .input-group input:focus { border-color: #0046ff; background: #ffffff; }
+        .input-group input::placeholder { color: #999999; }
+
+        /* 제출 버튼 스타일 수정: 흰 배경에 #399dff 글자색 */
+        .submit-btn {
+            background: #ffffff;
+            color: #399dff;
+            padding: 1rem;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1.05rem;
+            margin-top: 0.5rem;
+            border: none;
+            cursor: pointer;
+            width: 100%;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            transition: all 0.2s ease;
+        }
+        .submit-btn:hover { background: #f8f8f8; transform: translateY(-1px); }
+        .submit-btn:active { transform: translateY(0); opacity: 0.9; }
+        .submit-btn:disabled { background: #e0e0e0; color: #999999; cursor: not-allowed; }
+
+        .nav-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(8px);
+            width: 44px;
+            height: 44px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            z-index: 30;
+            border-radius: 50%;
+            margin: 0 10px;
+        }
+        .prev-btn { left: 0; }
+        .next-btn { right: 0; }
+        
+        .page-indicator {
+            position: absolute;
+            top: 1.25rem;
+            right: 1.25rem;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(10px);
+            color: white;
+            padding: 5px 14px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            z-index: 40;
+        }
+        
+        #customAlert {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            display: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="customAlert">메시지</div>
+
+    <div class="card-container" id="quizContainer">
+        <div class="page-indicator" id="pageIndicator">1 / 13</div>
+        
+        <div class="slides" id="slideWrapper">
+            <!-- Slides 1-11 -->
+            <div class="slide"><img src="https://i.postimg.cc/JGbNLMSj/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-1.png" alt="1"></div>
+            <div class="slide"><img src="https://i.postimg.cc/zHTg8Ft4/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-2.png" alt="2"></div>
+            <div class="slide"><div class="image-wrapper"><img src="https://i.postimg.cc/YGW4zxHN/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-3.png" alt="3"><button class="quiz-button btn-blue" onclick="handleChoice('blue')"></button><button class="quiz-button btn-green" onclick="handleChoice('green')"></button><button class="quiz-button btn-orange" onclick="handleChoice('orange')"></button></div></div>
+            <div class="slide"><div class="image-wrapper"><img src="https://i.postimg.cc/7G062Y3s/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-4.png" alt="4"><button class="quiz-button btn-blue" onclick="handleChoice('blue')"></button><button class="quiz-button btn-green" onclick="handleChoice('green')"></button><button class="quiz-button btn-orange" onclick="handleChoice('orange')"></button></div></div>
+            <div class="slide"><div class="image-wrapper"><img src="https://i.postimg.cc/zLRDsXcL/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-5.png" alt="5"><button class="quiz-button btn-blue" onclick="handleChoice('blue')"></button><button class="quiz-button btn-green" onclick="handleChoice('green')"></button><button class="quiz-button btn-orange" onclick="handleChoice('orange')"></button></div></div>
+            <div class="slide"><div class="image-wrapper"><img src="https://i.postimg.cc/WhX4rykS/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-6.png" alt="6"><button class="quiz-button btn-blue" onclick="handleChoice('blue')"></button><button class="quiz-button btn-green" onclick="handleChoice('green')"></button><button class="quiz-button btn-orange" onclick="handleChoice('orange')"></button></div></div>
+            <div class="slide"><div class="image-wrapper"><img src="https://i.postimg.cc/7JXq3CfB/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-7.png" alt="7"><button class="quiz-button btn-blue" onclick="handleChoice('blue')"></button><button class="quiz-button btn-green" onclick="handleChoice('green')"></button><button class="quiz-button btn-orange" onclick="handleChoice('orange')"></button></div></div>
+            <div class="slide"><img src="https://i.postimg.cc/4nGpsmRt/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-8.png" alt="8"></div>
+            <div class="slide"><img src="https://i.postimg.cc/cr93Rhty/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-9.png" alt="9"></div>
+            <div class="slide"><img src="https://i.postimg.cc/cghCs1fh/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-10.png" alt="10"></div>
+            <div class="slide"><img src="https://i.postimg.cc/ZBbYDkXN/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-11.png" alt="11"></div>
+            
+            <!-- 12. Image Only -->
+            <div class="slide"><img src="https://i.postimg.cc/qzPJH694/isugeulub-kwijeu-kadeunyuseu-dijain-1080x1350px-260219-12.png" alt="12"></div>
+
+            <!-- 13. Lead Form (Final) -->
+            <div class="slide">
+                <div class="form-content">
+                    <div class="form-inner">
+                        <h2 class="text-xl font-bold mb-3 text-center text-white drop-shadow-md">나의 이수 캐릭터 찾아보기</h2>
+                        <p class="text-[12px] opacity-90 mb-5 text-center leading-relaxed text-white drop-shadow-sm">캐릭터 결과를 취합하여 추후<br>특별한 소식을 전해드립니다!</p>
+                        
+                        <div class="input-group">
+                            <label>당신의 이름은?</label>
+                            <input type="text" id="userName" placeholder="이름을 입력해주세요">
+                        </div>
+                        <div class="input-group">
+                            <label>당신의 부서는?</label>
+                            <input type="text" id="userDept" placeholder="소속 부서를 입력해주세요">
+                        </div>
+                        <div class="input-group">
+                            <label>당신의 전화번호는?</label>
+                            <input type="tel" id="userPhone" placeholder="010-0000-0000">
+                        </div>
+                        
+                        <button class="submit-btn" id="submitBtn" onclick="submitUserData()">결과 제출하기</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button class="nav-btn prev-btn" id="prevBtn" aria-label="Previous">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <button class="nav-btn next-btn" id="nextBtn" aria-label="Next">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+
+        <div class="progress-container" style="position: absolute; bottom: 0; width: 100%; height: 6px; background: rgba(0,0,0,0.05);">
+            <div id="progressBar" style="height: 100%; background: #0046ff; width: 0%; transition: width 0.4s;"></div>
+        </div>
+    </div>
+
+    <script>
+        const slideWrapper = document.getElementById('slideWrapper');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const indicator = document.getElementById('pageIndicator');
+        const progressBar = document.getElementById('progressBar');
+
+        const totalSlides = 13;
+        let currentIndex = 0;
+        let calculatedResultIndex = 8; 
+        window.finalResultColor = 'none';
+        
+        const userChoices = { 2: null, 3: null, 4: null, 5: null, 6: null };
+
+        function handleChoice(color) {
+            userChoices[currentIndex] = color;
+            if (currentIndex === 6) calculateResult();
+            setTimeout(goToNext, 250);
+        }
+
+        function calculateResult() {
+            const counts = { blue: 0, green: 0, orange: 0 };
+            Object.values(userChoices).forEach(val => { if (val) counts[val]++; });
+            let winner = 'blue';
+            if (counts.green > counts[winner]) winner = 'green';
+            if (counts.orange > counts[winner]) winner = 'orange';
+            window.finalResultColor = winner;
+            if (winner === 'blue') calculatedResultIndex = 8;
+            else if (winner === 'green') calculatedResultIndex = 9;
+            else calculatedResultIndex = 10;
+        }
+
+        function updateUI() {
+            slideWrapper.style.transform = `translateX(-${currentIndex * 100}%)`;
+            prevBtn.style.visibility = currentIndex === 0 ? 'hidden' : 'visible';
+            
+            const isChoicePage = currentIndex >= 2 && currentIndex <= 6;
+            const isLastPage = currentIndex === totalSlides - 1; 
+            
+            nextBtn.style.visibility = (isChoicePage || isLastPage) ? 'hidden' : 'visible';
+            
+            indicator.innerText = `${currentIndex + 1} / ${totalSlides}`;
+            const progress = ((currentIndex + 1) / totalSlides) * 100;
+            progressBar.style.width = `${progress}%`;
+        }
+
+        window.goToSlide = (idx) => {
+            currentIndex = idx;
+            updateUI();
+        }
+
+        function goToNext() {
+            if (currentIndex === 7) currentIndex = calculatedResultIndex; 
+            else if (currentIndex >= 8 && currentIndex <= 10) currentIndex = 11; 
+            else if (currentIndex < totalSlides - 1) currentIndex++;
+            updateUI();
+        }
+
+        function goToPrev() {
+            if (currentIndex === 12) currentIndex = 11; 
+            else if (currentIndex === 11) currentIndex = calculatedResultIndex; 
+            else if (currentIndex === calculatedResultIndex) currentIndex = 7; 
+            else if (currentIndex > 0) currentIndex--;
+            updateUI();
+        }
+
+        nextBtn.addEventListener('click', goToNext);
+        prevBtn.addEventListener('click', goToPrev);
+
+        let touchStartX = 0;
+        let touchEndX = 0;
+        const container = document.getElementById('quizContainer');
+        container.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+        container.addEventListener('touchend', (e) => {
+            touchEndX = e.changedTouches[0].screenX;
+            const threshold = 50;
+            const isChoicePage = (currentIndex >= 2 && currentIndex <= 6);
+            if (!isChoicePage) {
+                if (touchEndX < touchStartX - threshold && nextBtn.style.visibility !== 'hidden') goToNext();
+                if (touchEndX > touchStartX + threshold && prevBtn.style.visibility !== 'hidden') goToPrev();
+            }
+        }, { passive: true });
+
+        updateUI();
+    </script>
+</body>
+</html>
